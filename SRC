@@ -1,0 +1,119 @@
+#!/data/data/com.termux/files/usr/bin/bash
+
+### CONFIGURABLE ###
+STORED_PIN="1389"  # Change this to your own secret PIN
+VAULT_DIR="$HOME/.vault"
+
+# One-time setup
+mkdir -p "$VAULT_DIR"
+
+### PIN CHECK ###
+read -sp "🔒 Enter your 4-digit PIN to access the vault: " entered_pin
+echo
+if [[ "$entered_pin" != "$STORED_PIN" ]]; then
+  echo "❌ Incorrect PIN. Access denied."
+  exit 1
+fi
+
+### MAIN MENU ###
+while true; do
+  echo -e "\n🔐 Welcome to your Private Vault"
+  echo "1. Encrypt a file"
+  echo "2. Decrypt a file"
+  echo "3. View vault contents"
+  echo "4. Help"
+  echo "5. Exit"
+  read -p ">> " option
+
+  case $option in
+    1)
+      # Auto-suggest media folders
+      echo -e "\n📁 Common folders:"
+      echo "1. /sdcard/Download"
+      echo "2. /sdcard/DCIM/Camera"
+      echo "3. /sdcard/Pictures"
+      echo "4. Enter custom path"
+      read -p "Select a folder [1-4]: " folder_choice
+
+      case $folder_choice in
+        1) folder="/sdcard/Download" ;;
+        2) folder="/sdcard/DCIM/Camera" ;;
+        3) folder="/sdcard/Pictures" ;;
+        4)
+          read -p "Enter full path: " folder
+          ;;
+        *) echo "❌ Invalid choice."; continue ;;
+      esac
+
+      if [ ! -d "$folder" ]; then
+        echo "❌ Folder not found."
+        continue
+      fi
+
+      files=("$folder"/*)
+      if [ ${#files[@]} -eq 0 ]; then
+        echo "❌ No files found in $folder."
+        continue
+      fi
+
+      echo -e "\n🗂️ Select a file to encrypt:"
+      for i in "${!files[@]}"; do
+        if [ -f "${files[$i]}" ]; then
+          printf "%3d. %s\n" "$i" "$(basename "${files[$i]}")"
+        fi
+      done
+
+      read -p "Enter file number: " index
+      filepath="${files[$index]}"
+      if [ ! -f "$filepath" ]; then
+        echo "❌ Invalid file selection."
+        continue
+      fi
+
+      read -p "Name this file in the vault (e.g. photo.gpg): " name
+      echo "🔐 Encrypting..."
+      gpg --symmetric --cipher-algo AES256 --output "$VAULT_DIR/$name" "$fil>
+      echo "✅ Encrypted and stored as $VAULT_DIR/$name"
+      ;;
+
+    2)
+      echo -e "\n📁 Files in your vault:"
+      ls "$VAULT_DIR"
+      read -p "Enter file name to decrypt: " filename
+      input="$VAULT_DIR/$filename"
+      if [ ! -f "$input" ]; then
+        echo "❌ File not found."
+        continue
+      fi
+
+      read -p "Output name (e.g. photo.jpg): " output
+      gpg --output "$HOME/$output" --decrypt "$input"
+      echo "✅ Decrypted file saved to $HOME/$output"
+      termux-toast -g bottom "Decrypted: $output"
+      ;;
+
+    3)
+      echo -e "\n🔎 Vault contents:"
+      ls "$VAULT_DIR"
+      ;;
+
+    4)
+      echo -e "\n📖 Help:"
+      echo "• This script encrypts any file using military-grade AES-256."
+      echo "• Files are stored in: $VAULT_DIR"
+      echo "• Only your passphrase can unlock encrypted files."
+      echo "• Encrypted files end in .gpg — never share without password!"
+      echo "• Use Termux Widget to access it via home screen."
+      ;;
+
+    5)
+      echo "👋 Exiting..."
+      exit 0
+      ;;
+
+    *)
+      echo "❌ Invalid option."
+      ;;
+  esac
+done
+
